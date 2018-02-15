@@ -10,4 +10,4 @@ from the Korn and C shells (ksh and csh).
 
 * Topics
 
-  - [[/man-pages.org][Manual pages]]
+  - [[./man-pages][Manual pages]]
