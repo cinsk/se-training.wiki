@@ -1,0 +1,81 @@
+
+* while read loop prematurely terminate with ssh
+
+  =ssh(1)= by default tries to consume *STDIN*, so that following script may not work:
+
+#+BEGIN_SRC sh
+  ... | while read line; do
+      ssh ...
+  done
+#+END_SRC 
+
+  There are two solutions.  First use =ssh -n= option so that =ssh= itself redirect stdin from =/dev/null=,
+  or redirect from =/dev/null= by yourself.
+
+#+BEGIN_SRC sh
+  ... | while read line; do
+      ssh -n ...
+  done
+
+  # or
+
+  ... | while read line; do
+      ssh -n ... </dev/null
+  done
+#+END_SRC
+
+  See also [[https://stackoverflow.com/questions/13800225/shell-script-while-read-line-loop-stops-after-the-first-line][Stackoverflow answer]].
+
+* Pipelined while can not affect environment of the main shell 
+
+  Consider following example:
+#+BEGIN_SRC sh
+  MY_VAR=1
+
+  some_command... | while ...; do
+      MY_VAR=2
+  done
+
+  echo $MY_VAR
+#+END_SRC
+
+  Since =while...done= is run in another shell (due to the pipeline), any variable assignment cannot affect the outer shell process.  The solution is to run =while...done= in the main shell.
+
+#+BEGIN_SRC sh
+  while ...; do
+      ...
+  done < <(some_command...)
+#+END_SRC
+
+* Always keep in mind that filenames can have blanks.
+
+*** Passing all argument to a command
+
+    To pass all arguments of a script to a command, never, ever do this:
+#+BEGIN_SRC sh
+  #!/bin/bash
+
+  some_command $*
+#+END_SRC
+
+    If any of the arguments to the script contains blanks, it will not work properly.
+    Instead, use following:
+
+#+BEGIN_SRC sh
+  #!/bin/bash
+
+  some_command "$@"
+#+END_SRC
+    
+*** xargs
+
+    Following command may not work if =find(1)= spits a filename with blanks (whitespace):
+#+BEGIN_SRC sh
+find ... | xargs wc -l
+#+END_SRC
+
+    =find(1)= and =xargs(1)= have an ability to use null character(=\0=) for a delimiter.
+
+#+BEGIN_SRC sh
+find ... -print0 | xargs -0 ...
+#+END_SRC

@@ -1,0 +1,85 @@
+* Bash Functions
+
+  Functions defined are used for later in Bash and works like a regular command.
+
+  When you run a command written in bash (aka a bash script), bash =fork(2)=⁠ed itself, and run the script and return to the shell.  So the script cannot change any parent bash process' environment.   However, a bash function runs in the same bash process, so that it can update the environment of the bash process.
+
+  Consider following example, named =wrong.sh=:
+
+#+BEGIN_SRC sh
+#!/bin/bash
+
+FOO="hello world"
+cd /
+#+END_SRC
+
+  You see, all it does is to set the environment variable =FOO= to =hello world=, and to change the current working directory to the root directory.  As I said before, no matter where you run this script, it cannot affect your shell's environment nor it can change the current working directory.
+
+#+BEGIN_SRC sh
+  $ FOO="hi"
+  $ pwd
+  /home/cinsk
+  $ ./wrong.sh                    # run a command
+  $ echo $FOO
+  hi
+  $ pwd
+  /home/cinsk
+#+END_SRC 
+
+  However, bash does not =fork(2)= to run a function, so that if you write a function like below, it can actually change your environment:
+
+#+BEGIN_SRC sh
+  right() {
+      FOO="hello world"
+      cd /
+  }
+#+END_SRC
+
+#+BEGIN_SRC sh
+  $ FOO="hi"
+  $ pwd
+  /home/cinsk
+  $ right                         # run a function
+  $ echo $FOO
+  hello world
+  $ pwd
+  /
+#+END_SRC
+
+  Since you can run a function like a regular command, you can access the argument to the function using positional parameters during its execution.
+
+#+BEGIN_SRC sh
+  $ args() {
+  >   echo "#args = $#"
+  >   echo "args: $@"
+  > }
+  $ args hello there
+  #args = 2
+  hello there
+#+END_SRC
+
+  Also, to exit/return from a function, you should use =return= instead of =exit=.  If you run =exit=, then you exit from the current shell, not from the function.
+
+  TODO: describe =local=
+  TODO: describe getopt, OPTIND
+
+  Which one should I use? a function or a bash script?  It depends, but if you want to do any of following stuffs, you have to make it as a function:
+
+  - You want to update the environment variable of the current shell
+  - You want to change the current working directory of the current shell
+
+  Or, if you're writing a bash script, and you want to reuse certain code, then it's better to create a function with common code, and reuse it.  For example, here is a function to print an error messages and possibly exit the script.
+
+#+BEGIN_SRC sh
+  error() {
+      # Usage: error EXIT-CODE message...
+      # if EXIT-CODE is non-zero, exit the current script
+
+      local ecode="$1"
+      shift
+      echo "error: %*" 1>&2
+      [ "$ecode" -ne 0 ] && exit "$ecode"
+  }
+#+END_SRC
+
+

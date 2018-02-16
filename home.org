@@ -8,7 +8,8 @@ Welcome to the SE training wiki!
   - Expansions
   - Loops
   - Examples
-
+  - [[./bash-functions][Functions]]
+  - [[./bash-troubles][Common Mistakes and Solutions]]
 
 
 * Misc
