@@ -1,0 +1,139 @@
+* Package managers
+
+*** CentOS Linux
+    
+    Search package
+#+BEGIN_SRC sh
+  yum search PATTERN
+  yum install PACKAGE
+  # upgrade all installed packages
+  yum update 
+  # upgrade specific packages
+  yum update PACKAGE...
+
+  # list all available packages
+  yum list available
+
+  # list all installed/available packages
+  yum list all
+
+  # list all installed packages
+  yum list installed
+  rpm -qa
+
+  rpm -Uvh PACKAGE-FILE
+
+  # list files belong to the PACKAGE
+  rpm -ql PACKAGE
+
+  # find PACKAGE that owns FILE
+  rpm -qf FILE
+#+END_SRC
+
+***** Debug
+
+#+BEGIN_SRC
+  yum install debuginfo-install
+  yum install rpm-build
+
+  # Download source package
+  yumdownloader --source PACKAGE
+#+END_SRC
+
+  Edit =$HOME/.rpmmacros= such that
+#+BEGIN_SRC text
+  %_topdir	%(echo $HOME)/RPMS
+#+END_SRC
+
+  Install source files by
+#+BEGIN_SRC sh
+  rpm -Uvh SOURCE-PACKAGE-FILE
+  cd $HOME/RPMS/SPECS/
+  rpmbuild -bp SPEC-FILE.spec
+  # you can find a source package directory with all patches applied
+  cd $HOME/RPMS/BUILD/
+#+END_SRC
+
+
+*** Ubuntu Linux
+
+#+BEGIN_SRC sh
+  # list all installed packages
+  apt list --installed
+  dpkg --get-selections
+  dpkg -l
+  dpkg-query -l
+
+  # list all available packages
+  apt list
+  apt list --all-versions
+
+  # find a package owns the FILE
+  dpkg-query -S FILE
+
+  # list files belongs to PACKAGE
+  dpkg-query -L PACKAGE
+
+  # download the source of PACKAGE
+  apt-get source PACKAGE
+#+END_SRC
+
+*** SmartOS
+
+    Update package database
+#+BEGIN_SRC sh
+  pkgin update
+#+END_SRC
+
+    Upgrade installed packages
+#+BEGIN_SRC
+  # upgrade keepable packages
+  pkgin upgrade
+  # upgrade all packages
+  pkgin full-upgrade
+#+END_SRC
+
+    List all installed packages
+#+BEGIN_SRC sh
+  pkgin list
+#+END_SRC
+
+    Search specific packages matched with /PATTERN/.
+#+BEGIN_SRC sh
+  pkgin search PATTERN
+#+END_SRC
+
+    Get the list of files provided by PACKAGE
+#+BEGIN_SRC sh
+  pkgin pkg-contents PACKAGE
+#+END_SRC
+
+    Install PACKAGE
+#+BEGIN_SRC sh
+  pkgin install PACKAGE
+  # install PACKAGE where its version is equal or higher than VERSION
+  pkgin install "PACKAGE>=VERSION"
+  # install PACKAGE where its version is equal or lower than VERSION
+  pkgin install "PACKAGE<=VERSION"
+  # install PACKAGE where its version is higher than VERSION
+  pkgin install "PACKAGE>VERSION"
+  # install PACKAGE where its version is equal or higher than VERSION
+  pkgin install "PACKAGE<VERSION"
+  # install PACKAGE where its version is equal to VERSION
+  pkgin install "PACKAGE=VERSION"
+#+END_SRC
+
+*** Gentoo Linux
+
+#+BEGIN_SRC sh
+  # list all installed package
+  eix-installed all
+
+  # Get the list of files provided by PACKAGE
+  equery files PACKAGE
+
+  # find PACKAGE that owns FILE
+  equery belongs FILE
+#+END_SRC
+
+*** FreeBSD

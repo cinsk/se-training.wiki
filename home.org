@@ -1,13 +1,15 @@
-Welcome to the bash-playground wiki!
+Welcome to the SE training wiki!
 
-Short introduction from =bash(1)= man page
+* Bash
 
-#+BEGIN_QUOTE
-*Bash*  is  an *sh*-compatible command language interpreter that executes commands 
-read from the standard input or from a file.  Bash also incorporates useful features
-from the Korn and C shells (ksh and csh).
-#+END_QUOTE
-
-* Topics
-
+  - Introduction
   - [[./man-pages][Manual pages]]
+  - Info pages
+  - Expansions
+  - Loops
+  - Examples
+
+
+
+* Misc
+  - [[./package-manager][Package Managers]]
