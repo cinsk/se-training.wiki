@@ -1,0 +1,185 @@
+* Redirection
+
+  You can redirect a command's input or output using redirection operators.
+
+*** File descriptors and Standard Input, Standard Output, and Standard Error
+    Typically, bash (or any other shell) allocates the file descriptor 0 as the standard input, and allocate the file descriptor 1 and 2 as the standard output and the standare error respectively.  Sometimes, you can abbreviate as /stdin/, /stdout/, and /stderr/ respectively.
+
+    Thanks to the =proc(5)= file system of Linux, you can see the file descriptors of a process easily.  =/proc/PID/fd/= directory will show the number of file descriptors that are currently open, and they are symbolic links to the actual files.  So you can see the files are that are actually opened by the process using =ls -l=.  Since =$$= expands to the current process ID, you can see the list of file descriptors of your bash like this:
+
+#+BEGIN_SRC sh
+$ ls -l /proc/$$/fd
+total 0
+lrwx------ 1 cinsk users 64 Feb 16 20:04 0 -> /dev/pts/14
+lrwx------ 1 cinsk users 64 Feb 16 20:04 1 -> /dev/pts/14
+lrwx------ 1 cinsk users 64 Feb 16 20:04 2 -> /dev/pts/14
+lrwx------ 1 cinsk users 64 Feb 16 20:04 255 -> /dev/pts/14
+#+END_SRC
+
+     Ignore the file descriptor 255, as this is a bash trick to keep the original terminal device file descriptor on redirection.  See [[https://stackoverflow.com/questions/29729906/what-is-the-use-of-file-descriptor-255-in-bash-process][stackoverflow]] for more.
+
+     Unfortunately, proc filesystem in FreeBSD 11.1 does not have =/proc/PID/fd=, but you can get the list of files using =procstat(1)=:
+
+#+BEGIN_SRC sh
+freebsd$ procstat -f $$
+  PID COMM                FD T V FLAGS    REF  OFFSET PRO NAME
+ 1395 bash              text v r r-------   -       - -   /usr/local/bin/bash
+ 1395 bash              ctty v c rw------   -       - -   /dev/pts/0
+ 1395 bash               cwd v d r-------   -       - -   /root
+ 1395 bash              root v d r-------   -       - -   /
+ 1395 bash                 0 v c rw------   9   44589 -   /dev/pts/0
+ 1395 bash                 1 v c rw------   9   44589 -   /dev/pts/0
+ 1395 bash                 2 v c rw------   9   44589 -   /dev/pts/0
+ 1395 bash               255 v c rw------   9   44589 -   /dev/pts/0
+#+END_SRC
+
+     SmartOS 5.11 does have =/proc/PID/fd=, but files in this directory is not symbolic links, so that you cannot see the actual files using =ls -l=.  However, you can use =pfiles(1)= to get the detailed information:
+
+#+BEGIN_SRC sh
+smartos$ ls -l /proc/$$/fd
+total 0
+c--------- 1 root tty  6, 10 Feb 18 01:32 0
+c--------- 1 root tty  6, 10 Feb 18 01:32 1
+c--------- 1 root tty  6, 10 Feb 18 01:32 2
+c--------- 1 root tty  6, 10 Feb 18 01:32 255
+D--------- 1 root root     0 Sep  8 00:20 3
+smartos$ pfiles $$
+80045:  -bash
+  Current rlimit: 65536 file descriptors
+   0: S_IFCHR mode:0620 dev:561,480 ino:1005491380 uid:0 gid:7 rdev:6,10
+      O_RDWR|O_NOCTTY|O_LARGEFILE
+      /dev/pts/10
+      offset:9455
+   1: S_IFCHR mode:0620 dev:561,480 ino:1005491380 uid:0 gid:7 rdev:6,10
+      O_RDWR|O_NOCTTY|O_LARGEFILE
+      /dev/pts/10
+      offset:9455
+   2: S_IFCHR mode:0620 dev:561,480 ino:1005491380 uid:0 gid:7 rdev:6,10
+      O_RDWR|O_NOCTTY|O_LARGEFILE
+      /dev/pts/10
+      offset:9455
+   3: S_IFDOOR mode:0444 dev:571,0 ino:1028 uid:0 gid:0 rdev:570,0
+      O_RDONLY|O_LARGEFILE FD_CLOEXEC  door to nscd[3825]
+ 255: S_IFCHR mode:0620 dev:561,480 ino:1005491380 uid:0 gid:7 rdev:6,10
+      O_RDWR|O_NOCTTY|O_LARGEFILE FD_CLOEXEC
+      /dev/pts/10
+      offset:9455
+#+END_SRC
+
+     Why there are two output (specifically, /stdout/ and /stderr/)?  Typically, the standard output is to output the data of the interest (of given command), and the standard error is to print any erroneous information.  Without the standard error, if you want to parse the output of a command, you need to deal with all the error cases. (See [[https://www.jstorimer.com/blogs/workingwithcode/7766119-when-to-use-stderr-instead-of-stdout][Jesse Storimer]].)  Also, high-level languages and libraries typically provide extra layer of the abstraction dealing with file descriptors.  In such a case, they may provide buffered output for the standard output, and unbuffered output for the standard error.   For example, the standard C library provides buffered =FILE *stdout=, and unbuffered =FILE *stderr=.
+
+     Note that whenever application calls =fork(2)= system call to create a child process, all file descriptors are inherited to the child process.   As you recall, whenever you give /bash/ a command, /bash/ will =fork(2)= to create a child process, and and call =exec(3)= from the child to run the command you gave.  
+
+#+CAPTION: File descriptors during fork(2) and exec(3) calls
+[[/images/bash-redirection-pipe/bash-fork-and-exec.png]]
+
+
+*** Redirect output  
+
+    You can redirect the standard output of a command to a file, or redirect the standard error of a command to a file, or do both.
+
+#+BEGIN_SRC sh
+  ls >file.lst      # redirect the standard output to the file, 'file.lst'
+  ls 2>error        # redirect the standard error to the file, 'error'
+  ls >file.lst 2>error            # do both, each goes separate files.
+  ls >&all-output                 # redirect both of stdout and stderr to the file, 'all-output'
+  ls >file.lst 2>&1               # the same as above.
+
+  ls >>file.lst                   # redirect stdout to 'file.lst' in append mode.
+  ls 2>>file.lst                  # redirect stderr to 'file.lst' in append mode.
+  ls >>file.lst 2>&1              # redirect stdout/stderr to 'file.lst' in append mode
+#+END_SRC
+
+    Here are syntax of some of the redirect operators.  =N= and =M= represent file descriptor, which is a number, and WORD is a filename:
+
+#+BEGIN_SRC sh
+  [N]>WORD         # Redirect fd N to the file, WORD (by default, N is 1)
+  >&WORD           # Redirect fd 1 and 2 to the file, WORD.
+  [N]>&M           # Copy fd M to fd N. (by default, N is 1)
+#+END_SRC
+
+    Note that order of redirection does matter.  For example, the meaning of following two command lines are different:
+#+BEGIN_SRC sh
+gcc hello.c >out 2>&1
+gcc hello.c 2>&1 >out
+#+END_SRC
+
+    The first one, is to redirect the file descriptor 1 to the file, 'out'.  Then, copy the file descriptor 1 to the file descriptor 2. Since the file descriptor 1 already points the file 'out', the file descriptor 2 also pointing the file 'out'.  The second one, first copy the file descriptor 1 to the file descriptor 2.  Since both are point the terminal, this is hardly has an effect.  Then it redirect the file descriptor 1 to the file 'out'.  Thus, the second one is almost identical to =gcc hello.c >out= which is not what you probably want.
+
+*** Redirect input
+
+    You can redirect input so that the program can receive the data from a specific file using following syntax.  If omitted, =N= is 0 which means the standard input, and WORD represents a filename:
+
+#+BEGIN_SRC sh
+  [N]<WORD
+#+END_SRC
+
+    For example, bash override the standard input of the =cat(1)= program, so that it can read data from the stadard input, which is actually the contents of the file, 'hello.txt'.  Note that this example is not a practical one, as =cat(1)= is able to receive a filename through an argument:
+
+#+BEGIN_SRC sh
+  cat < hello.txt                 # Similar to 'cat hello.txt' but read from stdin
+#+END_SRC
+
+    You can also duplicate an input file descriptor using following syntax.  In this case, the file descriptor N is now the copy of the file descriptor M.  If you omit N, 0 is used by default.
+
+#+BEGIN_SRC sh
+  [N]<&M
+#+END_SRC 
+
+*** Special files
+
+    So far, you learned about a couple of redirection operators, and saw some examples of them.  However, most of examples so far can be categorized in two; Using redirection, give a command an input from specific file, and another is to save the command's output to the specific file.   In this section, I'll introduce some special files that you can use on redirection, and the context of redirection with these special files are slightly different from the regular files.
+
+    - =/dev/null= - Writing to this file will be discarded, also, read from this file always return end of file.
+    - =/dev/zero= - Writing to this file will be discarded, and reading from this file will give infinite zero bytes.
+
+    For example, you could discard the command's output completely no matter whether the ouput goes the standard output or the standard error like this:
+
+#+BEGIN_SRC sh
+  which pssh >/dev/null 2>&1
+#+END_SRC
+
+    The steps how file descriptors are manupulated are describe in the following figure:
+
+#+CAPTION: Redirection steps
+[[/images/bash-redirection-pipe/bash-redirection-walkthrough.png]]
+
+    You might wonder why we want to discard all output.  Well, sometimes you just want to retrieve the exit status of the command without any output from it.
+
+    Note that these special files, =/dev/null= and =/dev/zero= are provided by the operating system, not from /bash/.  See also man pages of =null(4)= and =zero(4)=.  (On SmartOS, both are in =7d= section).
+
+    There are other special files such as =/dev/stdin=, =/dev/stdout=, or =/dev/stderr=, but I'm not going to deal with them as they may cause some problem on certain cases: [[https://unix.stackexchange.com/questions/400849/echo-or-print-dev-stdin-dev-stdout-dev-stderr][stackoverflow]].
+    
+    TODO: We may deal with other special files later such as =/dev/random= and =/dev/urandom=.
+
+*** exec    
+
+    =exec= built-in command has two purposes; One is to run a command without creating a new process, and another is to redirect input and outputs of the current shell environment.  Here, we'll deal with the redirection part only.
+
+    Until now, all the redirections are applied when bash run a command, with =exec=, you can apply redirection to the current bash process.  For example, if you run below, all output to the standard output will be ignored.  (You may need to restart =bash=.)
+
+#+BEGIN_SRC sh
+exec >/dev/null
+#+END_SRC 
+
+    When do we need such a thing?  If you're writing a deamon in bash, and you want to redirect any output from the script to a log file.  Then using =exec=, you can redirect the whole output of the script to a certain file easily, as you don't need to specify redirection operator to subsequent commands.  For example:
+
+#+BEGIN_SRC sh
+  #!/bin/bash
+
+  exec 3<&0 1>logfile 2>&1 0<&-
+  # stdin is closed.
+  # any output to stdout or stderr will go to 'logfile' from now.
+  ...
+
+  exec 0<&3 3<&-
+  # stdin recovered.
+  ...
+#+END_SRC
+
+     See also following diagram as it shows a step-by-step walkthough of above script:
+
+#+CAPTION: Bash Redirection on Exec
+[[/images/bash-redirection-pipe/bash-exec-redirection-walkthrough.png]]
+
+

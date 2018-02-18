@@ -79,3 +79,19 @@ find ... | xargs wc -l
 #+BEGIN_SRC sh
 find ... -print0 | xargs -0 ...
 #+END_SRC
+
+* Think twice if you use ".*" as a glob pattern in shell commands
+
+  =.*= will match to both of =.= and =..=.  That means if you do
+
+#+BEGIN_SRC sh
+  # Thinking that this can delete files starting with '.' but not quite correct!
+  rm -rf .*
+#+END_SRC
+
+  then, it will match =..=, so that =rm(1)= will traverse up to the root(=/=) directory, means it will
+  try to delete all files in your system.
+
+  Solution: See [[https://stackoverflow.com/questions/2910049/how-to-use-the-wildcard-in-bash-but-exclude-the-parent-directory][stackoverflow]] especially Chris Johnsen's post.
+
+  
