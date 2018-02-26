@@ -1,0 +1,18 @@
+* Bash options
+
+*** set
+
+    =set -o= will list the current option status.
+
+    =set -e= will cause immediate exit of bash process, if a command exited with non-zero status.
+    This is handy if your script is a kind of initialization script, where none of the commands should fail.
+    However, if a command is a part of =while= or =until= keyword, or part of the test in =if=, bash will not terminate.  Check =bash(1)= manual for details.
+
+
+    =set -n= is usually found in a shell script as it does not work in interative shell.  What it does is to instruct /bash/ to read commands but do not execute them.  This option is useful if you want to verify your bash script for syntax errors.
+
+    =set -x= to turn on tracing of bash commands. Useful for the debugging.
+
+
+
+*** shopt

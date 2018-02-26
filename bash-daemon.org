@@ -1,0 +1,75 @@
+
+* Daemon process
+
+*** Signal
+  In Unix world (e.g. SmartOS, FreeBSD and including Linux), OS can send a signal to a process (or a thread) to notify that a certain event occurred.  When a signal is sent, the target process's normal execution is interrupted, and the signal handler of the target process will be executed if registered, and the default signal handler will be executed if not.
+
+  There are signals that you can register a sigal handler, so that you can execute whatever you want when the signal is delivered, and there are signals tha you cannot override it's behavior.  Without registering user's signal handlers, most default action of default signal handlers is to terminate the process.
+
+  If you want to list the signals of your system, check =signal(7)= on Linux, =signal(3)= on FreeBSD, =signal(3HEAD)= on SmartOS.   Signals are identified by its number, and these numbers may vary depending on the system types.  Also, there are names of signals, and these names are automatically translated to the signal number, so you may stick to the names of signals.   Here are some of signals and it's default action:
+
+#+BEGIN_SRC text
+Name     Default     Event
+SIGHUP   exit        hangup detected on controll terminal or dead of controlling process
+SIGINT   exit        interrupt from keyboard
+SIGQUIT  core        quit from keyboard
+SIGKILL  exit        killed
+SIGSEGV  core        invalid memory reference
+SIGPIPE  exit        broken pipe; write to pipe with no reader
+SIGTERM  exit        terminated
+#+END_SRC
+
+TODO: You may need to learn more signals such as =SIGFPE=, =SIGALRM=, or =SIGCHLD=.
+
+One of the important things regarding signals, are you cannot override the behavior of =SIGKILL= and =SIGSTOP= (Ignore =SIGSTOP=, as practically you may not need to know on shell programming).
+
+*** kill command
+
+    Unlike the name, =kill(1)= can send various type of signal to a process.  By default, it will send =SIGTERM= signal to the process.  Typically, a process that receives =SIGTERM= will terminate.
+
+#+BEGIN_SRC sh
+  kill 1234                       # send SIGTERM to the process (PID: 1234)
+#+END_SRC
+
+    To send a signal to the process, you can use the numeric value or the name of the signal (without 'SIG'):
+
+#+BEGIN_SRC sh
+  kill -9 1234    # Send signal number 9 to the process 1234 (9 is SIGKILL)
+  kill -KILL 1234 # The same as above, but use symbolic name instead of a number
+#+END_SRC
+
+    Signal 0 is a special.  =kill(1)= will call =kill(2)= to send a signal to the process.  If you give 0 as a signal number, the OS will not send a signal to the process but check whether the process is alive, and check whether you have a permission to send a signal to that process.
+
+#+BEGIN_SRC sh
+  $ kill -0 $$ # always successful, as your shell is alive, and you have the permission
+  $ kill -0 1  # fail if you are not root.
+#+END_SRC
+
+    If the PID is negative, then it will send a signal to all process that belong to the same process group.  You may never be required to use this feature, as =bash(1)= will ususally ignore =SIGTERM=, if it is in interactive mode.
+
+*** Session, Process group and Controlling Terminal
+
+    Controlling terminal is the terminal (keyboard and display) that you interact with the system.  These days, it is typically a terminal emulator that you ssh'ed to the server.
+
+    A session consists of one or more process groups, and session must have a session leader process.  A session ID is the PID of the session leader process.  A session can have one controlling terminal attatched to it.  (A session without controll terminal is also possible)  Only one process group is marked as a foreground process group, and there can be zero or more background process groups.
+
+    A process in the foreground process group can read/write from/to the controlling terminal, whereas a process in a background process group may write to the controlling terminal, but not able to read from it.
+
+    A process group ID is the same as the PID of the process group leader process.
+
+    Normally, when you ssh to the system, you'll have a shell (=bash=) prompt.  This means that you have a session which has one process group, and this process group is the foreground process group, and this process group has one process which is =bash= process.   This =bash= process is a process group leader and a session leader. so that the session ID and the process group ID are the same as the PID of the =bash= process.
+
+    If you run a command from there, =bash= create another process group for the command, and this command's process is the process group leader, and this process group turn to the foreground process group, and the previous foreground process group (the group that =bash= process belongs to) is changed to a background process group.
+
+    For example, here are the process groups and session relationship.
+
+#+CAPTION: Foreground process group and background process groups
+[[/images/bash-daemon/bash-session-process-groups.png]]
+
+    A process can be a session leader 
+*** SIGHUP signal
+    If the connection to the terminal is disconnected, the OS will send SIGHUP signal to the session leader, which is the =bash= process, and the =bash= proces will send SIGHUP signal to all processes in the session.  Since the default action of SIGHUP is to terminate the process, all the processes will be terminated.
+
+#+CAPTION: Bash broadcasts SIGHUP
+[[/images/bash-daemon/bash-sighup-broadcast.png]]
+

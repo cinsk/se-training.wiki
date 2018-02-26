@@ -1,0 +1,139 @@
+
+* find(1) tool
+
+  =find(1)= is a tool to find one or more files with certain criteria.  There are two variants of =find(1)=, BSD =find(1)= which is the part of the FreeBSD or Mac distribution, and GNU =find(1)= which you can find on SmartOS or Linux machine.  Don't bother to learn BSD =find(1)=.  Install GNU =find(1)= on FreeBSD or Mac if you have a compatibility issue.
+
+#+BEGIN_SRC sh
+  # syntax: find FILE... EXPRESSION
+  # meaning: find files that matches to '*.c' in /usr/src directory recursively, and print them.
+  find /usr/src -name '*.c' -print
+
+  # meaning: the same as above, except it ignore cases to match '*.c' and '*.C'
+  find /usr/src -iname '*.c' -print
+  find /usr/src -name '*.[ch]' -print
+
+  # find all directories under /usr/share/man
+  find /usr/share/man -type d -print
+
+  # find diretories under /usr/share/man where the name matched to 'man[0-9]?*'
+  # Note that -type and -name are logically ANDed (with -a or without -a)
+  find /usr/share/man -type d -name 'man[0-9]?*'
+  find /usr/share/man -type d -a -name 'man[0-9]?*'
+
+  # find regular files with permission 0777
+  find /usr/share/man -type f -perm 0777 -print
+
+  # find regular files that modified less than 5 minutes (you may need to run as root)
+  find /var -type f -cmin -5
+
+  # find regular files matched to '*~' and delete them
+  find . -type f -name '*~' -exec rm -f {} \;
+  find . -type f -name '*~' -delete \;
+
+  # run some command (e.g. COMMAND found-file) on each files it found
+  find DIR EXPRESSION -exec COMMAND {} \;
+
+  # run some command (e.g. COMMAND -o found-file -v) on each files it found
+  find DIR EXPRESSION -exec COMMAND -o {} -v \;
+
+  # find all files but ignore files in ./.git
+  find . -path './.git' -prune -o -print
+#+END_SRC
+
+* xargs(1) tool
+
+  You can run a command per file using =find DIR EXPR -exec COMMAND {} \;=, but there are another way which uses =xargs(1)=.
+
+  =xargs(1)= accept input (usually filenames) from the standard input, so you're free to use other command or actual files in addition to =find(1)=.
+
+  =xargs(1)= will execute a command with the arguments that it received from the standard input.  Depending on the number of files it receives, it may call a command one or multiple times.  It assumes that a command can handle more than one file, so it will squeeze received files into multiple command lines like this:
+
+#+BEGIN_SRC sh
+  $ ls
+  a
+  b
+  c
+
+  $ ls | xargs echo           # xargs will run 'echo a b c'
+  a b c
+
+  $ ls | xargs -L 1 echo      # Force xargs to use one item per command.
+  a
+  b
+  c
+
+  $ ls | xargs -I {} echo {}  # With -I, xargs always run a command per item;
+                              # so it will run 'echo a', 'echo b', and 'echo c'.
+                              # -I option implies -L 1.
+  a
+  b
+  c
+#+END_SRC
+
+#+BEGIN_SRC sh
+
+  $ mkdir foo     # create a temporary directory, foo for the experiment
+
+  $ touch {0..9}{0..9}            # create a lot of empty files
+  $ ls
+  00  04  08  12  16  20  24  28  32  36  40  44  48  52  56  60  64  68  72  76  80  84  88  92  96
+  01  05  09  13  17  21  25  29  33  37  41  45  49  53  57  61  65  69  73  77  81  85  89  93  97
+  02  06  10  14  18  22  26  30  34  38  42  46  50  54  58  62  66  70  74  78  82  86  90  94  98
+  03  07  11  15  19  23  27  31  35  39  43  47  51  55  59  63  67  71  75  79  83  87  91  95  99
+  $ find . -name '0*'
+  $ find . -name '[0-4]*' | xargs rm -f
+  $ ls
+  50  52  54  56  58  60  62  64  66  68  70  72  74  76  78  80  82  84  86  88  90  92  94  96  98
+  51  53  55  57  59  61  63  65  67  69  71  73  75  77  79  81  83  85  87  89  91  93  95  97  99
+
+  $ find . -name '5*' | xargs -I {} echo {}-hello
+  ./57-hello
+  ./53-hello
+  ./51-hello
+  ./54-hello
+  ./58-hello
+  ./55-hello
+  ./52-hello
+  ./59-hello
+  ./50-hello
+  ./56-hello
+
+  $ echo -e "hello\nworld\nthere" | xargs echo
+  hello world there
+  $ echo -e "hello\nworld\nthere" | xargs -I {} echo
+  hello
+  world
+  there
+
+  $ ls
+  50  52  54  56  58  60  62  64  66  68  70  72  74  76  78  80  82  84  86  88  90  92  94  96  98
+  51  53  55  57  59  61  63  65  67  69  71  73  75  77  79  81  83  85  87  89  91  93  95  97  99
+  $ find . -type f | xargs -I {} bash -c 'newname=$(echo "{}" | tr "[0-9]" "[a-z]"); mv "{}" "$newname"'
+  $ ls
+  fa  fc  fe  fg  fi  ga  gc  ge  gg  gi  ha  hc  he  hg  hi  ia  ic  ie  ig  ii  ja  jc  je  jg  ji
+  fb  fd  ff  fh  fj  gb  gd  gf  gh  gj  hb  hd  hf  hh  hj  ib  id  if  ih  ij  jb  jd  jf  jh  jj
+
+#+END_SRC
+
+* Weird file names
+
+    If you need to delete a file with weird characters, so you're not able to type its name, what can you do?
+
+    Here's one of the solutions.   =ls -i= can show the inode number of the file, and =find(1)= has a expression =-inum N= to grab a file with inode N.  Thus.
+
+#+BEGIN_SRC sh
+  $ ls
+  '  '
+  $ ls -l
+  total 0
+  -rw-r--r-- 1 cinsk users 0 Feb 22 09:34 '  '
+  $ ls -i
+  73326848 '  '
+  $ find . -inum 73326848 -delete
+#+END_SRC
+
+    By default, =find(1)= will print a filename per line, and =xargs(1)= will receive items per line.  However, if you're dealing with filenames with newline character, you cannot easily use =find ... | xargs ...=.  To solve this, =find(1)= provides =-print0= option, which make it print with =\0= delimeters, and =xargs(1)= provides =-0= option to get items delimeted by =\0=.  Thus, following command-line should always work:
+
+#+BEGIN_SRC sh
+  find DIRECTORY ... -print0 | xargs -0 ...
+#+END_SRC

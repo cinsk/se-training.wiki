@@ -96,6 +96,7 @@ smartos$ pfiles $$
   [N]>WORD         # Redirect fd N to the file, WORD (by default, N is 1)
   >&WORD           # Redirect fd 1 and 2 to the file, WORD.
   [N]>&M           # Copy fd M to fd N. (by default, N is 1)
+  [N]>&-           # Close FD N.
 #+END_SRC
 
     Note that order of redirection does matter.  For example, the meaning of following two command lines are different:
@@ -105,6 +106,55 @@ gcc hello.c 2>&1 >out
 #+END_SRC
 
     The first one, is to redirect the file descriptor 1 to the file, 'out'.  Then, copy the file descriptor 1 to the file descriptor 2. Since the file descriptor 1 already points the file 'out', the file descriptor 2 also pointing the file 'out'.  The second one, first copy the file descriptor 1 to the file descriptor 2.  Since both are point the terminal, this is hardly has an effect.  Then it redirect the file descriptor 1 to the file 'out'.  Thus, the second one is almost identical to =gcc hello.c >out= which is not what you probably want.
+
+***** Experiments
+
+      We can see how the file descriptors are manipulated by the shell using Linux =proc(5)= file system.  To try how the redirection works, you need a command line that will stay alive for a while.  I'll use =sleep(1)= command for this.  In a terminal, try following:
+
+#+BEGIN_SRC sh
+  sleep 12345
+#+END_SRC
+
+      In another terminal, try to find the PID of above command.  You may use one of these:
+
+#+BEGIN_SRC sh
+  ps -ef | grep 12345
+  ps -ef | grep sleep
+  ps aux | grep 12345
+  ps aux | grep sleep
+  pgrep sleep
+  pgrep -f 12345
+#+END_SRC
+
+      Note that depending on the search pattern, you may find one or more PIDs.  The argument '12345' is unique enough, so you should get that PID by =pgrep -f 12345=.  Now, try to list /proc/PID/fd by:
+
+#+BEGIN_SRC sh
+  $ ls -l /proc/$(pgrep -f 12345)/fd
+  total 0
+  lrwx------ 1 cinsk users 64 Feb 21 20:35 0 -> /dev/pts/13
+  lrwx------ 1 cinsk users 64 Feb 21 20:35 1 -> /dev/pts/13
+  lrwx------ 1 cinsk users 64 Feb 21 20:35 2 -> /dev/pts/13
+#+END_SRC
+
+      All files under =/proc/PID/fd= are symbolic links (Linux only), and it actually shows which file the file descriptor connected to.
+
+      Now, try to kill the sleep command line, and run it again like this:
+
+#+BEGIN_SRC sh
+  sleep 67890 >out 2>&1
+#+END_SRC
+
+      And, try to get the =/proc/PID/fd= for that process:
+
+#+BEGIN_SRC sh
+  $ ls -l /proc/$(pgrep -f 67890)/fd
+  total 0
+  lrwx------ 1 cinsk users 64 Feb 21 20:40 0 -> /dev/pts/13
+  l-wx------ 1 cinsk users 64 Feb 21 20:40 1 -> /home/cinsk/out
+  l-wx------ 1 cinsk users 64 Feb 21 20:40 2 -> /home/cinsk/out
+#+END_SRC     
+
+      Once done, don't forget to kill the process and delete the file, =out=.
 
 *** Redirect input
 
@@ -124,6 +174,7 @@ gcc hello.c 2>&1 >out
 
 #+BEGIN_SRC sh
   [N]<&M
+  [N]<&-           # Close FD N.
 #+END_SRC 
 
 *** Special files
@@ -146,7 +197,7 @@ gcc hello.c 2>&1 >out
 
     You might wonder why we want to discard all output.  Well, sometimes you just want to retrieve the exit status of the command without any output from it.
 
-    Note that these special files, =/dev/null= and =/dev/zero= are provided by the operating system, not from /bash/.  See also man pages of =null(4)= and =zero(4)=.  (On SmartOS, both are in =7d= section).
+    Note that these special files, =/dev/null= and =/dev/zero= are provided by the operating system, not from  /bash/.  See also man pages of =null(4)= and =zero(4)=.  (On SmartOS, both are in =7d= section).
 
     There are other special files such as =/dev/stdin=, =/dev/stdout=, or =/dev/stderr=, but I'm not going to deal with them as they may cause some problem on certain cases: [[https://unix.stackexchange.com/questions/400849/echo-or-print-dev-stdin-dev-stdout-dev-stderr][stackoverflow]].
     
@@ -183,3 +234,76 @@ exec >/dev/null
 [[/images/bash-redirection-pipe/bash-exec-redirection-walkthrough.png]]
 
 
+* Pipeline
+
+  A pipeline is a sequence of simple commands separated by =|=.
+
+#+BEGIN_SRC sh
+  COMMAND1 | COMMAND2
+  COMMAND1 | COMMAND2 | COMMAND3 | ...
+#+END_SRC
+
+  Each command reads the previous command's output.  Specifically, a command's standard output is
+  connected to the standard input of the next command.
+
+#+BEGIN_SRC sh
+  ls | less
+#+END_SRC
+
+  For the above commands, here's what happen in file descriptors of above commands:
+
+#+CAPTION: Bash pipeline walkthrough
+[[/images/bash-redirection-pipe/bash-pipeline-walkthrough.png]]
+
+  Of course, you can combine one or more redirection operators with pipelines:
+
+#+BEGIN_SRC sh
+  gcc 2>&1 >/dev/null | less
+#+END_SRC
+
+  Here's what happens in file descriptors of above commands:
+
+#+CAPTION: Bash pipeline with redirection applied
+[[/images/bash-redirection-pipe/bash-pipeline-redirection-walkthrough.png]]
+
+***** Experiments
+
+#+BEGIN_SRC sh
+  sleep 12345 2>&1 >/dev/null | sleep 67890
+#+END_SRC
+
+      Try to list =/proc/PID/fd= for above two =sleep(1)= processes:
+
+#+BEGIN_SRC sh
+  $ ls -l /proc/$(pgrep -f 12345)/fd
+  total 0
+  lrwx------ 1 cinsk users 64 Feb 21 20:43 0 -> /dev/pts/13
+  l-wx------ 1 cinsk users 64 Feb 21 20:43 1 -> /dev/null
+  l-wx------ 1 cinsk users 64 Feb 21 20:43 2 -> 'pipe:[11276157]'
+  $ ls -l /proc/$(pgrep -f 67890)/fd
+  total 0
+  lr-x------ 1 cinsk users 64 Feb 21 20:43 0 -> 'pipe:[11276157]'
+  lrwx------ 1 cinsk users 64 Feb 21 20:43 1 -> /dev/pts/13
+  lrwx------ 1 cinsk users 64 Feb 21 20:43 2 -> /dev/pts/13
+#+END_SRC
+
+*** Exit status of pipelines
+
+    Consider following commands joined with the pipelines:
+
+#+BEGIN_SRC sh
+  COMMAND1 | COMMAND2 | COMMAND3
+#+END_SRC
+
+    The exit status of this pipeline is the exit status of the last command, which is =COMMAND3=.  Note that it does not care whether previous command(s) failed or not.  Sometimes, this is what you want, but sometimes, you want to know whether any of command in the pipeline failed or not.  If you enable /pipefail/ option on, which is off by default, then the exit status of a pipeline is the value of the last (rightmost) command to exit with a non-zero exit status, or zero if all commands exited with zero.
+
+#+BEGIN_SRC sh
+  $ set -o pipefail               # enable pipefail option
+  $ exit 0 | exit 1 | exit 0
+  $ echo $?
+  1
+  $ set +o pipefail               # disable pipefail option
+  $ exit 0 | exit 1 | exit 0
+  $ echo $?
+  0
+#+END_SRC
