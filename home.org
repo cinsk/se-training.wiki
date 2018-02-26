@@ -10,7 +10,7 @@ Welcome to the SE training wiki!
   - Examples
   - [[./bash-functions][Functions]]
   - [[./bash-troubles][Common Mistakes and Solutions]]
-  - [[./bash-redirection-pipe.org][Redirections and Pipe]]
+  - [[./bash-redirection-pipe][Redirections and Pipe]]
   
 * Misc
   - [[./package-manager][Package Managers]]
