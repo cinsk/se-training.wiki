@@ -4,6 +4,7 @@ Welcome to the SE training wiki!
 
   - Introduction
   - [[./man-pages][Manual pages]]
+  - [[./bash-read-eval-loop][Read-Eval-Loop with Expansions]]
   - Info pages
   - Expansions
   - Loops

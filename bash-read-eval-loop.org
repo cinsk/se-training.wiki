@@ -1,0 +1,6 @@
+
+* Bash eval loop and expansions
+
+#+CAPTION: Bash eval loop and expansions
+[[/images/bash-read-eval-loop/bash-read-eval-loop.png]]
+
